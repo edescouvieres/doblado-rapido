@@ -295,7 +295,7 @@ function elegir(g,m){if(!C||m==modo)return;const cambia=m=='colgado'||modo=='col
 /* ---------- ¿Te resultó? ----------
    Sin nombre, correo ni cuenta: solo prenda, lugar, sí/no, paso y comentario opcional.
    DESTINO: dirección de la aplicación web de Google Apps Script (ver feedback/Codigo.gs). Vacío = no se envía nada. */
-const DESTINO='',VERSION='2026-12-26';
+const DESTINO='https://script.google.com/macros/s/AKfycbxcN5TAsiCF2jOdyIdx-kxEOgAx5E0IY-5Y-fCYdYnoFJDZFMSUme2eDEks1Tr_xLRL/exec',VERSION='2026-12-26';
 const dado={};let pasoMalo=null;
 const clave=()=>location.hash.slice(1)+'/'+modo;
 function opinar(){const fin=!!C.segs[si].store,f=$('fb');$('view').classList.toggle('fin',fin);f.hidden=!fin;if(!fin){$('fbno').hidden=true;f.dataset.k='';return}
