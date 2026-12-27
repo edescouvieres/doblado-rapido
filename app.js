@@ -289,23 +289,30 @@ async function route(){const g=PRENDAS[location.hash.slice(1)];playing=false;$('
  $('modos').replaceChildren(...ms.map(m=>{const b=document.createElement('button');b.dataset.m=m;b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MODOS[m][1]}"/></svg>${MODOS[m][0]}`;b.onclick=()=>elegir(g,m);return b}));
  try{const s=await scene();if(PRENDAS[location.hash.slice(1)]!=g)return;s.orb.az=s.orb.el=0;s.size();montar(g)}catch(e){console.error(e);$('msg').hidden=false;$('msg').textContent='No se pudo cargar la animación. Revisa la conexión y vuelve a entrar.'}}
 function montar(g){const v=modo=='colgado'?paraColgar(g):g;C=S3.load(v);
- $('bar').replaceChildren(...v.steps.map((_,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Paso '+(i+1));b.append(document.createElement('i'));b.onclick=()=>go(i);return b}));go(0)}
+ contar('abrio',...clave().split('/'));$('bar').replaceChildren(...v.steps.map((_,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Paso '+(i+1));b.append(document.createElement('i'));b.onclick=()=>go(i);return b}));go(0)}
 function elegir(g,m){if(!C||m==modo)return;const cambia=m=='colgado'||modo=='colgado';modo=m;if(m!='colgado'){gusto=m;try{localStorage.setItem('guardado',m)}catch{}}
  if(cambia)montar(g);else if(C.segs[si].store)go(C.g.steps.length-1);else ui()}
 /* ---------- ¿Te resultó? ----------
    Sin nombre, correo ni cuenta: solo prenda, lugar, sí/no, paso y comentario opcional.
    DESTINO: dirección de la aplicación web de Google Apps Script (ver feedback/Codigo.gs). Vacío = no se envía nada. */
-const DESTINO='https://script.google.com/macros/s/AKfycbxcN5TAsiCF2jOdyIdx-kxEOgAx5E0IY-5Y-fCYdYnoFJDZFMSUme2eDEks1Tr_xLRL/exec',VERSION='2026-12-26';
+const DESTINO='https://script.google.com/macros/s/AKfycbxcN5TAsiCF2jOdyIdx-kxEOgAx5E0IY-5Y-fCYdYnoFJDZFMSUme2eDEks1Tr_xLRL/exec',VERSION='2026-12-27';
+/* Uso anónimo: cuántas visitas abren y terminan cada prenda, para leer los votos en proporción.
+   "sesion" es un número al azar que se borra al cerrar la pestaña. ?yo=1 deja de contar este equipo y ?yo=0 lo vuelve a contar. */
+let ajeno=true,sesion=Math.random().toString(36).slice(2,10).padEnd(8,'0');const contado=new Set();
+try{const y=new URLSearchParams(location.search).get('yo');if(y=='1')localStorage.setItem('nocontar','1');if(y=='0')localStorage.removeItem('nocontar');ajeno=!localStorage.getItem('nocontar');
+ const g=JSON.parse(sessionStorage.getItem('uso')||'null');if(g){sesion=g.s;g.c.forEach(x=>contado.add(x))}}catch{}
+function contar(evento,prenda='',lugar=''){const k=evento+'/'+prenda;if(!DESTINO||!ajeno||contado.has(k))return;contado.add(k);try{sessionStorage.setItem('uso',JSON.stringify({s:sesion,c:[...contado]}))}catch{}
+ fetch(DESTINO,{method:'POST',mode:'no-cors',keepalive:true,body:JSON.stringify({evento,prenda,lugar,sesion,version:VERSION})}).catch(()=>{})}
 const dado={};let pasoMalo=null;
 const clave=()=>location.hash.slice(1)+'/'+modo;
-function opinar(){const fin=!!C.segs[si].store,f=$('fb');$('view').classList.toggle('fin',fin);f.hidden=!fin;if(!fin){$('fbno').hidden=true;f.dataset.k='';return}
+function opinar(){const fin=!!C.segs[si].store,f=$('fb');$('view').classList.toggle('fin',fin);f.hidden=!fin;if(fin)contar('termino',...clave().split('/'));if(!fin){$('fbno').hidden=true;f.dataset.k='';return}
  const k=clave();if(f.dataset.k==k&&!dado[k])return;f.dataset.k=k;pasoMalo=null;$('fbno').hidden=true;$('fbq').hidden=!!dado[k];$('fbmsg').textContent=dado[k]||'';
  $('no').setAttribute('aria-expanded',false);try{$('fbtxt').value=sessionStorage.getItem('opinion')||''}catch{}
  $('fbpasos').replaceChildren(...C.g.steps.slice(0,-1).map((_,i)=>{const b=document.createElement('button');b.textContent=i+1;b.setAttribute('aria-label','Paso '+(i+1));b.setAttribute('aria-pressed',false);
   b.onclick=()=>{pasoMalo=pasoMalo==i+1?null:i+1;[...$('fbpasos').children].forEach((x,j)=>x.setAttribute('aria-pressed',j+1===pasoMalo))};return b}))}
 async function enviar(resulto){const k=clave(),[prenda,lugar]=k.split('/'),txt=resulto?'':$('fbtxt').value.trim().slice(0,300),bs=$('view').querySelectorAll('#fb button,#fbok');
  const datos={prenda,lugar,resulto:resulto?'sí':'no',paso:resulto?'':pasoMalo||'',comentario:txt,version:VERSION};
- if(!DESTINO){dado[k]='Modo prueba: tu respuesta todavía no se envía a ninguna parte.'}
+ if(!DESTINO||!ajeno){dado[k]='Modo prueba: tu respuesta no se guarda.'}
  else{bs.forEach(b=>b.disabled=true);$('fbmsg').textContent='Enviando…';
   try{const q=await fetch(DESTINO,{method:'POST',body:JSON.stringify(datos)});if(!(await q.json()).ok)throw 0;dado[k]='¡Gracias! Con eso la mejoramos.'}
   catch{if(clave()==k)$('fbmsg').textContent='No se pudo enviar. Revisa la conexión e intenta de nuevo.';return}finally{bs.forEach(b=>b.disabled=false)}}
@@ -330,5 +337,5 @@ addEventListener('keydown',e=>{if(!C||e.target.id=='fbtxt')return;if(e.key=='Arr
 let drag=null;$('stage').onpointerdown=e=>{drag=[e.clientX,e.clientY];$('stage').setPointerCapture(e.pointerId)};
 $('stage').onpointermove=e=>{if(!drag||!S3)return;S3.orb.az=clamp(S3.orb.az-(e.clientX-drag[0])*.4,-80,80);if(e.pointerType=='mouse')S3.orb.el=clamp(S3.orb.el+(e.clientY-drag[1])*.3,-40,35);drag=[e.clientX,e.clientY];paint()};
 $('stage').onpointerup=$('stage').onpointercancel=()=>{drag=null};
-addEventListener('hashchange',route);route();
+addEventListener('hashchange',route);contar('entro');route();
 self.__t={modos:()=>Object.keys(C.g.modos),modo(m){elegir(PRENDAS[location.hash.slice(1)],m)},aud(){const out=[];C.segs.forEach((g,i)=>{if(g.store)return;let m=1e9,mt=0;for(let k=0;k<=24;k++){const f=frame(C,i,k/24),d=holgura(f.H.L,f.H.R);if(d<m){m=d;mt=k/24}}out.push([i,+m.toFixed(1),+mt.toFixed(2),!!g.casa])});return out},set(s,x){si=s;t=x;playing=false;stop=s;ui();paint()},segs:()=>C?.segs.length,ready:()=>!!C};
